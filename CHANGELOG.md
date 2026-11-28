@@ -8,6 +8,9 @@
   requires this order and refuses token metadata in another order. Before, `SmallString.compareTo`
   compared UTF-16 code units. In that order a name with a character above U+FFFF came before a name
   with a character from U+E000 to U+FFFF.
+- `VmDynamicStruct.writeWithSchema` returns false if a field has a value of another type than its
+  schema field. It already returned false for a missing field. Such a value is written as the default
+  value of the schema type. Before, the method returned true.
 
 ## 0.20.3
 

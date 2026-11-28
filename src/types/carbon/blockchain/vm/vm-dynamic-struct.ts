@@ -37,7 +37,10 @@ export class VmDynamicStruct implements CarbonBlobLike {
     for (const f of schema.fields) {
       const inStruct = this.fields.find((x) => x.name.data === f.name.data);
       if (inStruct) {
-        inStruct.value.writeWithSchema(f.schema, w);
+        // If the value has another type, writeWithSchema writes the default value of the schema type in
+        // its place and returns false. The result is kept, so this method returns false too, as the
+        // chain's writer does.
+        if (!inStruct.value.writeWithSchema(f.schema, w)) ok = false;
         fieldsFound++;
       } else {
         const error = VmDynamicVariable.fromType(f.schema.type);

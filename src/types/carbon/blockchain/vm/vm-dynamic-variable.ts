@@ -284,8 +284,11 @@ export class VmDynamicVariable implements CarbonBlobLike {
     w: CarbonBinaryWriter
   ): boolean {
     if (v.type !== type) {
-      const err = VmDynamicVariable.fromType(type);
-      return VmDynamicVariable.writeStatic(type, err, schema, w);
+      // If the value has another type, the default value of the schema type is written in its place. So
+      // the bytes still hold one value for each field of the schema. The method returns false, as the
+      // chain's writer does.
+      VmDynamicVariable.writeStatic(type, VmDynamicVariable.fromType(type), schema, w);
+      return false;
     }
     if (type === VmType.Dynamic) {
       if (v.data == null) {

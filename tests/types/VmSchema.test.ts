@@ -8,6 +8,7 @@ import { TokenSchemas } from '../../src/types/carbon/blockchain/modules/token-sc
 import {
   VmDynamicStruct,
   VmDynamicVariable,
+  VmNamedDynamicVariable,
   VmNamedVariableSchema,
   VmStructArray,
   VmStructSchema,
@@ -53,6 +54,47 @@ const STANDARD_ROM_FIELDS = [
   { name: 'infoURL', type: 'String' },
   { name: 'royalties', type: 'Int32' },
 ];
+
+// Tests of writing a struct by its schema. A missing field and a field with a value of another type are
+// written as the default value of the schema type. In both cases the write must return false, as the
+// chain's writer does. For a complete struct it must return true.
+describe('writing a struct by its schema', () => {
+  const schema = new VmStructSchema([
+    new VmNamedVariableSchema('class', VmType.String),
+    new VmNamedVariableSchema('level', VmType.Int32),
+  ]);
+  const structOf = (...fields: VmNamedDynamicVariable[]) => {
+    const struct = new VmDynamicStruct();
+    struct.fields = fields;
+    return struct;
+  };
+  const write = (...fields: VmNamedDynamicVariable[]) => {
+    const w = new CarbonBinaryWriter();
+    const written = structOf(...fields).writeWithSchema(schema, w);
+    return { written, hex: bytesToHex(w.toUint8Array()) };
+  };
+  const mage = VmNamedDynamicVariable.from('class', VmType.String, 'mage');
+  const level3 = VmNamedDynamicVariable.from('level', VmType.Int32, 3);
+
+  it('writes the default for a missing field and reports the struct as not written', () => {
+    expect(write(level3)).toEqual({ written: false, hex: bytesToHex(concat(sz(''), i32(3))) });
+  });
+
+  it('writes the default for a value of another type and reports the struct as not written', () => {
+    const levelAsText = VmNamedDynamicVariable.from('level', VmType.String, '3');
+    expect(write(mage, levelAsText)).toEqual({
+      written: false,
+      hex: bytesToHex(concat(sz('mage'), i32(0))),
+    });
+  });
+
+  it('reports a complete struct as written', () => {
+    expect(write(mage, level3)).toEqual({
+      written: true,
+      hex: bytesToHex(concat(sz('mage'), i32(3))),
+    });
+  });
+});
 
 // A Dynamic field holds a value of any VM type. VmType.Dynamic is 0, so a schema field of that type
 // has to keep the 0 instead of being taken for a field without a type.
