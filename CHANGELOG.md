@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.4
+
+### Fixes
+
+- The fields of a dynamic struct are written in the byte order of their UTF-8 names. The chain
+  requires this order and refuses token metadata in another order. Before, `SmallString.compareTo`
+  compared UTF-16 code units. In that order a name with a character above U+FFFF came before a name
+  with a character from U+E000 to U+FFFF.
+
 ## 0.20.3
 
 ### New
