@@ -57,7 +57,8 @@ const STANDARD_ROM_FIELDS = [
 
 // Tests of writing a struct by its schema. A missing field and a field with a value of another type are
 // written as the default value of the schema type. In both cases the write must return false, as the
-// chain's writer does. For a complete struct it must return true.
+// chain's writer does. For a complete struct it must return true. In an Array_Struct value every struct
+// must be written, even after one that fails. So the bytes hold as many structs as the count says.
 describe('writing a struct by its schema', () => {
   const schema = new VmStructSchema([
     new VmNamedVariableSchema('class', VmType.String),
@@ -93,6 +94,21 @@ describe('writing a struct by its schema', () => {
       written: true,
       hex: bytesToHex(concat(sz('mage'), i32(3))),
     });
+  });
+
+  it('writes every struct of an Array_Struct value after one fails', () => {
+    const array = new VmStructArray();
+    array.schema = schema;
+    array.structs = [structOf(level3), structOf(mage, level3)];
+    const value = new VmDynamicVariable();
+    value.type = VmType.Array_Struct;
+    value.data = array;
+    const w = new CarbonBinaryWriter();
+
+    expect(value.writeWithSchema(new VmVariableSchema(VmType.Array_Struct, schema), w)).toBe(false);
+    expect(bytesToHex(w.toUint8Array())).toBe(
+      bytesToHex(concat(u32(2), sz(''), i32(3), sz('mage'), i32(3)))
+    );
   });
 });
 

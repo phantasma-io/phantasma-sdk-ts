@@ -11,6 +11,9 @@
 - `VmDynamicStruct.writeWithSchema` returns false if a field has a value of another type than its
   schema field. It already returned false for a missing field. Such a value is written as the default
   value of the schema type. Before, the method returned true.
+- All structs of an `Array_Struct` value are written, even if one of them does not match the schema.
+  Before, the structs after that one were left out, and the bytes held fewer structs than the count
+  said.
 
 ## 0.20.3
 

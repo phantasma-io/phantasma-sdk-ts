@@ -355,9 +355,12 @@ export class VmDynamicVariable implements CarbonBlobLike {
           sa.schema.write(w);
           if (sa.schema.fields.length > 0) used = sa.schema;
         }
+        // Every struct is written, even after a struct that does not match the schema. So the bytes hold
+        // as many structs as the count written above. The method returns false if any struct does not
+        // match, as the chain's writer does.
         let ok = true;
         for (const s of sa.structs) {
-          if (used) ok = ok && s.writeWithSchema(used, w);
+          if (used) ok = s.writeWithSchema(used, w) && ok;
           else s.write(w);
         }
         return ok;
