@@ -42,7 +42,13 @@ export class TokenSeriesMetadataBuilder {
       }
     });
 
-    seriesMetadata.writeWithSchema(seriesMetadataSchema, wMetadata);
+    // The fields above are converted by their schemas. `_i`, `mode` and `rom` are set with the types
+    // that the chain gives them. So the write fails only if a hand-built schema declares one of these
+    // three with another type. A failed write would put a default value in place of a real value, so the
+    // data is refused.
+    if (!seriesMetadata.writeWithSchema(seriesMetadataSchema, wMetadata)) {
+      throw new Error('Metadata does not match the schema');
+    }
 
     return wMetadata.toUint8Array();
   }

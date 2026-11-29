@@ -39,7 +39,13 @@ export class NftRomBuilder {
       }
     });
 
-    nftRom.writeWithSchema(nftRomSchema, wRom);
+    // The fields above are converted by their schemas. `_i` and `rom` are set with the types that the
+    // chain gives them. So the write fails only if a hand-built schema declares `_i` or `rom` with
+    // another type. A failed write would put a default value in place of a real value, so the data is
+    // refused.
+    if (!nftRom.writeWithSchema(nftRomSchema, wRom)) {
+      throw new Error('Metadata does not match the schema');
+    }
 
     // console.log("nftRom.fields.length: ", nftRom.fields.length);
     // TokenSchemasBuilder.logSchema(nftRomSchema);

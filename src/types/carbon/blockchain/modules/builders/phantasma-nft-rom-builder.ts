@@ -33,7 +33,12 @@ export class PhantasmaNftRomBuilder {
     }
 
     const writer = new CarbonBinaryWriter();
-    rom.writeWithSchema(publicMintSchema, writer);
+    // Every field here is converted by its schema above, so the write should not fail. If it fails, the
+    // bytes hold a default value in place of a real value. So the data is refused, as in the other
+    // builders.
+    if (!rom.writeWithSchema(publicMintSchema, writer)) {
+      throw new Error('Metadata does not match the schema');
+    }
     return writer.toUint8Array();
   }
 }

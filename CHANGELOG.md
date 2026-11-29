@@ -14,6 +14,10 @@
 - All structs of an `Array_Struct` value are written, even if one of them does not match the schema.
   Before, the structs after that one were left out, and the bytes held fewer structs than the count
   said.
+- `NftRomBuilder`, `TokenSeriesMetadataBuilder` and `PhantasmaNftRomBuilder` throw
+  `Metadata does not match the schema` if the data cannot be written by the schema. The builders set
+  `_i`, `rom` and `mode` themselves. A hand-built schema could declare one of these fields with another
+  type. Before, the builders then wrote the default value of that type in place of the value.
 
 ## 0.20.3
 

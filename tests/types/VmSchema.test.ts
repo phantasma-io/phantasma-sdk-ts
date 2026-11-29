@@ -3,7 +3,9 @@ import {
   MetadataField,
   pushMetadataField,
 } from '../../src/types/carbon/blockchain/modules/builders/metadata-helper';
+import { NftRomBuilder } from '../../src/types/carbon/blockchain/modules/builders/nft-rom-builder';
 import { TokenSchemasBuilder } from '../../src/types/carbon/blockchain/modules/builders/token-schemas-builder';
+import { TokenSeriesMetadataBuilder } from '../../src/types/carbon/blockchain/modules/builders/token-series-metadata-builder';
 import { TokenSchemas } from '../../src/types/carbon/blockchain/modules/token-schemas';
 import {
   VmDynamicStruct,
@@ -108,6 +110,32 @@ describe('writing a struct by its schema', () => {
     expect(value.writeWithSchema(new VmVariableSchema(VmType.Array_Struct, schema), w)).toBe(false);
     expect(bytesToHex(w.toUint8Array())).toBe(
       bytesToHex(concat(u32(2), sz(''), i32(3), sz('mage'), i32(3)))
+    );
+  });
+});
+
+// The NFT ROM builder and the series metadata builder set `_i`, `rom` and `mode` themselves, with the
+// types that the chain gives these fields. The tests declare one of these fields with another type in a
+// hand-built schema. Each builder must refuse the data with "Metadata does not match the schema".
+describe('a metadata builder whose schema cannot hold the data', () => {
+  it('refuses NFT ROM data when the schema gives rom the type String', () => {
+    const romAsText = new VmStructSchema([
+      new VmNamedVariableSchema('_i', VmType.Int256),
+      new VmNamedVariableSchema('rom', VmType.String),
+    ]);
+    expect(() => NftRomBuilder.buildAndSerialize(romAsText, 1n, [])).toThrow(
+      'Metadata does not match the schema'
+    );
+  });
+
+  it('refuses series metadata when the schema gives mode the type Int32', () => {
+    const modeAsInt32 = new VmStructSchema([
+      new VmNamedVariableSchema('_i', VmType.Int256),
+      new VmNamedVariableSchema('mode', VmType.Int32),
+      new VmNamedVariableSchema('rom', VmType.Bytes),
+    ]);
+    expect(() => TokenSeriesMetadataBuilder.buildAndSerialize(modeAsInt32, 1n, [])).toThrow(
+      'Metadata does not match the schema'
     );
   });
 });
