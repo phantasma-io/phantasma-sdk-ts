@@ -2,6 +2,11 @@
 
 ## 0.20.4
 
+### New
+
+- `CarbonBinaryReader.readLength` is public. It reads the count of an array and throws if the count
+  is negative or does not fit in the bytes left.
+
 ### Fixes
 
 - The fields of a dynamic struct are written in the byte order of their UTF-8 names. The chain
@@ -18,6 +23,10 @@
   `Metadata does not match the schema` if the data cannot be written by the schema. The builders set
   `_i`, `rom` and `mode` themselves. A hand-built schema could declare one of these fields with another
   type. Before, the builders then wrote the default value of that type in place of the value.
+- Reading an `Array_Struct` value throws if its count is larger than the number of bytes left, as the
+  chain refuses such a count. Before, the reader created as many structs as the count said. With a struct
+  schema without fields the structs take no bytes, so four bytes could ask for about two billion
+  structs.
 
 ## 0.20.3
 

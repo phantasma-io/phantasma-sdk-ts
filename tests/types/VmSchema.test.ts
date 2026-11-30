@@ -216,6 +216,30 @@ describe('a struct written by its schema', () => {
   });
 });
 
+// The count of an Array_Struct value comes from the input. The chain refuses a count larger than the
+// number of bytes left, also when the struct schema has no fields and the structs take no bytes. The
+// reader must refuse such a count too, before it creates that many structs.
+describe('the count of an Array_Struct value', () => {
+  const emptyStructs = new VmVariableSchema(VmType.Array_Struct, new VmStructSchema([]));
+
+  it('is refused when it is larger than the number of bytes left', () => {
+    const read = new VmDynamicVariable();
+    expect(() => read.readWithSchema(emptyStructs, new CarbonBinaryReader(u32(1000)))).toThrow(
+      'array length 1000 exceeds remaining bytes 0'
+    );
+  });
+
+  // The two bytes after the count belong to the next value, so they must stay unread.
+  it('is read when it is not larger than the number of bytes left', () => {
+    const next = new Uint8Array([0xaa, 0xbb]);
+    const r = new CarbonBinaryReader(concat(u32(2), next));
+    const read = new VmDynamicVariable();
+    read.readWithSchema(emptyStructs, r);
+    expect((read.data as VmStructArray).structs).toHaveLength(2);
+    expect(bytesToHex(r.readRemaining())).toBe(bytesToHex(next));
+  });
+});
+
 // A Dynamic field is written as its value's type byte and then the value. An Array_Dynamic field is a
 // count and then each item in the same way.
 describe('a struct with Dynamic fields written by its schema', () => {

@@ -229,7 +229,12 @@ export class CarbonBinaryReader {
     return out;
   }
 
-  private readLength(elementSize = 1): number {
+  /**
+   * Reads the count of an array and returns it. Throws if the count is negative. Also throws if the count
+   * is larger than the number of bytes left divided by `elementSize`, before the caller creates that many
+   * elements. `elementSize` is the smallest number of bytes that one element takes.
+   */
+  readLength(elementSize = 1): number {
     const len = this.read4();
     Throw.If(len < 0, 'invalid array length');
     Throw.If(!Number.isInteger(elementSize) || elementSize <= 0, 'invalid array element size');

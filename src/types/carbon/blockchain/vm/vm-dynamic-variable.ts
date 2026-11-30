@@ -207,7 +207,10 @@ export class VmDynamicVariable implements CarbonBlobLike {
         outVar.data = r.readArrayOfArrays();
         break;
       case VmType.Array | VmType.Struct: {
-        const length = r.read4();
+        // The count comes from the input, and the loop below creates that many structs. The chain refuses
+        // a count larger than the number of bytes left, also when the structs take no bytes. readLength
+        // refuses it in the same way.
+        const length = r.readLength();
         let usedSchema = schema ?? null;
 
         const sa = new VmStructArray();
