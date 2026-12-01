@@ -24,6 +24,13 @@ export class VmVariableSchema implements CarbonBlobLike {
     this.type = r.read1() as VmType;
     if (this.type === VmType.Struct || this.type === (VmType.Struct | VmType.Array)) {
       this.structure = r.readBlob(VmStructSchema);
+      // The struct schema of a Struct or Array_Struct type must have at least one field, as the chain
+      // requires. A struct read by a struct schema without fields and without DynamicExtras takes no input
+      // bytes. An Array_Struct of such structs could then ask for memory for many structs, and its input
+      // would hold only their count. A struct schema with DynamicExtras and no fields is refused too.
+      if (this.structure.fields.length === 0) {
+        throw new Error(`${VmType[this.type]} needs at least one field in its struct schema`);
+      }
     }
   }
 

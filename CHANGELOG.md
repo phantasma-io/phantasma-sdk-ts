@@ -27,6 +27,9 @@
   chain refuses such a count. Before, the reader created as many structs as the count said. With a struct
   schema without fields the structs take no bytes, so four bytes could ask for about two billion
   structs.
+- Reading a `VmVariableSchema` of type `Struct` or `Array_Struct` throws if its struct schema has no
+  fields, as the chain refuses such a schema. This holds at any depth and also with `DynamicExtras`.
+  Before, such a schema was read.
 
 ## 0.20.3
 

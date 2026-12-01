@@ -240,6 +240,57 @@ describe('the count of an Array_Struct value', () => {
   });
 });
 
+// A struct schema that is read must not hold a Struct or Array_Struct field whose struct schema has no
+// fields, at any depth and also with DynamicExtras, as the chain requires. A field whose struct schema has
+// fields reads, and so does a struct schema without fields that is not a field.
+describe('a struct field without fields in a struct schema that is read', () => {
+  const noFields = new VmStructSchema([]);
+  const extrasOnly = new VmStructSchema([], VmStructSchema.Flags.DynamicExtras);
+  const withId = new VmStructSchema([new VmNamedVariableSchema('id', VmType.Int64)]);
+  const holding = (type: VmType, structure: VmStructSchema) =>
+    new VmStructSchema([new VmNamedVariableSchema('s', new VmVariableSchema(type, structure))]);
+  // Writes `schema` and reads it back.
+  const read = (schema: VmStructSchema): VmStructSchema => {
+    const w = new CarbonBinaryWriter();
+    schema.write(w);
+    return VmStructSchema.read(new CarbonBinaryReader(w.toUint8Array()));
+  };
+
+  it.each([
+    ['a Struct field without fields', holding(VmType.Struct, noFields), 'Struct'],
+    [
+      'an Array_Struct field without fields',
+      holding(VmType.Array_Struct, noFields),
+      'Array_Struct',
+    ],
+    ['a Struct field with only extra fields', holding(VmType.Struct, extrasOnly), 'Struct'],
+    [
+      'an Array_Struct field with only extra fields',
+      holding(VmType.Array_Struct, extrasOnly),
+      'Array_Struct',
+    ],
+    [
+      'an Array_Struct field without fields inside a Struct field',
+      holding(VmType.Struct, holding(VmType.Array_Struct, noFields)),
+      'Array_Struct',
+    ],
+  ])('refuses %s', (_name, schema, type) => {
+    // An Error passed to toThrow checks the whole message, so "Struct" does not match "Array_Struct".
+    expect(() => read(schema)).toThrow(
+      new Error(`${type} needs at least one field in its struct schema`)
+    );
+  });
+
+  it.each([
+    ['a Struct field with fields', holding(VmType.Struct, withId)],
+    ['an Array_Struct field with fields', holding(VmType.Array_Struct, withId)],
+    ['a struct schema without fields', noFields],
+    ['a struct schema with only extra fields', extrasOnly],
+  ])('reads %s', (_name, schema) => {
+    expect(read(schema).fields).toHaveLength(schema.fields.length);
+  });
+});
+
 // A Dynamic field is written as its value's type byte and then the value. An Array_Dynamic field is a
 // count and then each item in the same way.
 describe('a struct with Dynamic fields written by its schema', () => {
