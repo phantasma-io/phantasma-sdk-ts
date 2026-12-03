@@ -56,7 +56,7 @@ type TestablePhantasmaLink = PhantasmaLink & {
   sendLinkRequest(request: string, callback: LinkCallback): void;
   socket: TestSocket | null;
   requestCallback: LinkCallback | null;
-  handleSocketFailure(message: string): void;
+  failPendingRequest(message: string): void;
   socketOpen: boolean;
 };
 
@@ -364,7 +364,7 @@ describe('PhantasmaLink socket error handling', () => {
     const callback = jest.fn();
     asTestLink(link).requestCallback = callback;
 
-    asTestLink(link).handleSocketFailure('Connection lost');
+    asTestLink(link).failPendingRequest('Connection lost');
 
     expect(callback).toHaveBeenCalledWith({ success: false, error: 'Connection lost' });
   });
@@ -374,7 +374,7 @@ describe('PhantasmaLink socket error handling', () => {
     const errorSpy = jest.fn();
     link.onError = errorSpy;
 
-    asTestLink(link).handleSocketFailure('');
+    asTestLink(link).failPendingRequest('');
 
     expect(errorSpy).toHaveBeenCalledWith('Connection lost with Phantasma Link wallet');
   });
@@ -470,6 +470,37 @@ describe('PhantasmaLink wallet error reporting', () => {
 
     expect(link.nexus).toBe('simnet');
     expect(onLogin).toHaveBeenCalledWith(true);
+  });
+
+  // The wallet answers a refusal with a message and without the request number. The refusal
+  // belongs to the request that waits for an answer: signData's own error callback gets it, and
+  // the error callback that login left behind gets nothing. Before, the refused signData never
+  // settled, and the login callback reported the refusal.
+  it('gives a refusal to the request that waits for it', () => {
+    const fakeSocket = buildTestSocket();
+
+    mutableGlobal.window = {};
+    mutableGlobal.WebSocket = jest.fn(() => fakeSocket);
+
+    const link = new PhantasmaLink('test', false);
+    const onLogin = jest.fn();
+    const onLoginError = jest.fn();
+    const answer = (value: object) => fakeSocket.onmessage?.({ data: JSON.stringify(value) });
+
+    link.login(onLogin, onLoginError);
+    fakeSocket.onopen?.({});
+    answer({ success: true, wallet: 'Poltergeist Lite', nexus: 'simnet', token: 'abc' });
+    answer({ success: true, address: 'P2K8J3j8g4P5mS5F5k67A8z9jz6Jb1qX2k3W4m5n6p7q8r9s' });
+    expect(onLogin).toHaveBeenCalledWith(true);
+
+    const onSigned = jest.fn();
+    const onSignError = jest.fn();
+    link.signData('ABCD', onSigned, onSignError);
+    answer({ message: 'user rejected', success: false });
+
+    expect(onSignError).toHaveBeenCalledWith('Transaction cancelled by user in Poltergeist Lite');
+    expect(onSigned).not.toHaveBeenCalled();
+    expect(onLoginError).not.toHaveBeenCalled();
   });
 });
 

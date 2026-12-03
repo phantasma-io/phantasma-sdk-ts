@@ -196,6 +196,9 @@ export class PhantasmaLink {
         if (callback) {
           callback(result);
         }
+      } else {
+        // invokeScript takes no error callback, so its failure goes to the shared onError.
+        this.onError?.(this.describeFailure(result, 'Script invocation failed'));
       }
     });
   }
@@ -701,9 +704,13 @@ export class PhantasmaLink {
       }
 
       //Checks What To Do Based On Message
+      // A wallet answers an error with a message and without the request number. The error belongs
+      // to the request that waits for an answer, so its own error callback reports it. The shared
+      // onError holds the callback of whichever method set it last, and a method such as signData
+      // never sets it.
       switch (obj.message) {
         case 'Wallet is Closed':
-          this.onError?.(
+          this.failPendingRequest(
             'Could not obtain account info... Make sure you have an account currently open in ' +
               this.wallet
           );
@@ -711,7 +718,7 @@ export class PhantasmaLink {
           break;
 
         case 'not logged in':
-          this.onError?.(
+          this.failPendingRequest(
             'Could not obtain account info... Make sure you have an account currently logged in'
           );
           this.disconnect(true);
@@ -719,16 +726,18 @@ export class PhantasmaLink {
 
         case 'A previouus request is still pending':
         case 'A previous request is still pending':
-          this.onError?.(this.describeFailure(obj, 'You have a pending action in your wallet'));
+          this.failPendingRequest(
+            this.describeFailure(obj, 'You have a pending action in your wallet')
+          );
           break;
 
         case 'user rejected':
-          this.onError?.('Transaction cancelled by user in ' + this.wallet);
+          this.failPendingRequest('Transaction cancelled by user in ' + this.wallet);
           break;
 
         default:
           if (obj.message && obj.message.startsWith('nexus mismatch')) {
-            this.onError?.(obj.message);
+            this.failPendingRequest(obj.message);
           } else {
             const temp = this.requestCallback;
             if (temp == null) {
@@ -753,9 +762,9 @@ export class PhantasmaLink {
       this.lastSocketErrorMessage = null;
 
       if (this.requestCallback) {
-        this.handleSocketFailure(reason);
+        this.failPendingRequest(reason);
       } else if (!event.wasClean) {
-        this.handleSocketFailure(reason);
+        this.failPendingRequest(reason);
       }
     };
 
@@ -810,7 +819,7 @@ export class PhantasmaLink {
       hasSend && (hasReadyState ? socket.readyState === openState : this.socketOpen);
 
     if (!socket || !hasSend || !isSocketOpen) {
-      this.handleSocketFailure('Wallet connection is closed. Please reconnect to your wallet.');
+      this.failPendingRequest('Wallet connection is closed. Please reconnect to your wallet.');
       return;
     }
 
@@ -825,11 +834,13 @@ export class PhantasmaLink {
       socket.send(request);
     } catch (err: unknown) {
       const errMessage = errorMessage(err, 'Failed to send request to wallet');
-      this.handleSocketFailure(errMessage);
+      this.failPendingRequest(errMessage);
     }
   }
 
-  private handleSocketFailure(message: string) {
+  /** Fails the request that waits for an answer with `message`, or reports `message` through
+   * onError when no request waits: a lost connection, or an error answer from the wallet. */
+  private failPendingRequest(message: string) {
     const callback = this.requestCallback;
     this.requestCallback = null;
     const errorMessage = message || 'Connection lost with Phantasma Link wallet';

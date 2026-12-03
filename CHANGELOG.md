@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.5
+
+### Fixes
+
+- Link v4 (`PhantasmaLink`): an error answer from the wallet reaches the request that waits for it.
+  Such an answer carries a message and no request number: a refusal by the user, a previous request
+  still pending, a nexus mismatch, a closed wallet, no account open. Before, the client passed it to
+  the shared `onError`, which holds the error callback of the method that set it last. `signData`
+  never sets it, so a refused `signData` never settled, and the refusal reached the error callback of
+  `login` or of an earlier operation.
+- `invokeScript` reports a failure through `onError`, because it takes no error callback of its own.
+  Before, a lost connection during `invokeScript` reported nothing.
+
 ## 0.20.4
 
 ### New
